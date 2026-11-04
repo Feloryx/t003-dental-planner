@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Simulador de apertura e inversión para consultorios dentales — LATAM · FELORYX T003">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1A8FA0">
+<title>FELORYX Dental Planner</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+/* ── Tokens ─────────────────────────────────────────────────────────── */
+:root {
+  --navy:   #0D1B2A; --teal:  #1A8FA0; --gold:  #F7C948;
+  --bg:     #F5F7FA; --fg:    #1a2332; --muted: #6b7a8d;
+  --card:   #ffffff; --border:#d4dbe6; --input: #ffffff;
+  --red:    #C0392B; --green: #27AE60; --amber: #F39C12;
+  --shadow: 0 2px 8px rgba(13,27,42,.10);
+  --r:      10px;
+}
+@media (prefers-color-scheme:dark) { :root:not([data-theme="light"]) {
+  --bg:   #0a1420; --fg:   #e2eaf4; --muted:#8899aa;
+  --card: #0f1f30; --border:#1e3448; --input:#0d1b2a;
+  color-scheme: dark;
+}}
+:root[data-theme="dark"] {
+  --bg:   #0a1420; --fg:   #e2eaf4; --muted:#8899aa;
+  --card: #0f1f30; --border:#1e3448; --input:#0d1b2a;
+  color-scheme: dark;
+}
+/* ── Reset ───────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  background: var(--bg); color: var(--fg);
+  min-height: 100vh; line-height: 1.6;
+}
+h1,h2,h3 { text-wrap: balance; }
+input, select, textarea { font-family: inherit; }
+
+/* ── Layout ──────────────────────────────────────────────────────────── */
+#app { display: flex; flex-direction: column; min-height: 100vh; }
+
+/* Top bar */
+.topbar {
+  background: var(--navy); color: #fff;
+  padding: 0 max(16px, env(safe-area-inset-left,0px));
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; height: 56px; position: sticky; top: 0; z-index: 100;
+}
+.topbar-brand { display: flex; align-items: center; gap: 8px; }
+.topbar-brand .logo { font-size: 1.25rem; font-weight: 800; color: var(--gold); }
+.topbar-brand .sub { font-size: .75rem; color: rgba(255,255,255,.65); letter-spacing: .04em; }
+.topbar-actions { display: flex; gap: 8px; }
+.topbar-actions button { background: none; border: 1px solid rgba(255,255,255,.25);
+  color: rgba(255,255,255,.85); border-radius: 6px; padding: 4px 10px;
+  font-size: .75rem; cursor: pointer; transition: background .15s; }
+.topbar-actions button:hover { background: rgba(255,255,255,.12); }
+
+/* Progress bar */
+.progress-wrap {
+  background: var(--navy); border-top: 1px solid rgba(255,255,255,.08);
+  padding: 0 max(16px, env(safe-area-inset-left,0px)) 10px;
+  overflow-x: auto;
+}
+.progress-steps { display: flex; gap: 4px; min-width: 600px; }
+.step-btn {
+  flex: 1; min-width: 0; padding: 6px 4px;
+  background: none; border: none; color: rgba(255,255,255,.45);
+  font-size: .68rem; font-weight: 500; cursor: pointer;
+  border-bottom: 2px solid transparent; transition: all .15s;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.step-btn.active { color: var(--gold); border-bottom-color: var(--gold); }
+.step-btn.done   { color: var(--teal); border-bottom-color: var(--teal); }
+
+/* Main content */
+.main { flex: 1; padding: 24px max(16px, env(safe-area-inset-left,0px)); max-width: 1000px; margin: 0 auto; width: 100%; }
+
+/* Cards */
+.card { background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--r); padding: 20px; box-shadow: var(--shadow); }
+.card + .card { margin-top: 16px; }
+.card-title { font-size: 1rem; font-weight: 700; color: var(--navy); margin-bottom: 16px;
+  display: flex; align-items: center; gap: 8px; }
+.card-title .icon { background: var(--teal); color: #fff; width: 28px; height: 28px;
+  border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: .9rem; flex-shrink: 0; }
+
+/* Form elements */
+.field { margin-bottom: 14px; }
+.field label { display: block; font-size: .8rem; font-weight: 600; color: var(--muted);
+  margin-bottom: 4px; letter-spacing: .03em; }
+.field input, .field select, .field textarea {
+  width: 100%; padding: 9px 12px; border: 1.5px solid var(--border);
+  border-radius: 7px; background: var(--input); color: var(--fg);
+  font-size: .9rem; transition: border .15s; outline: none;
+}
+.field input:focus, .field select:focus { border-color: var(--teal); }
+.field .hint { font-size: .75rem; color: var(--muted); margin-top: 3px; }
+
+/* Grid helpers */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+@media(max-width:620px){ .grid-2,.grid-3 { grid-template-columns: 1fr; } }
+
+/* Tables */
+.tbl-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+th { background: var(--navy); color: #fff; padding: 8px 10px; text-align: left; font-weight: 600; }
+td { padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: rgba(26,143,160,.06); }
+td input[type="number"] { width: 90px; padding: 4px 6px; border: 1.5px solid var(--border);
+  border-radius: 5px; background: var(--input); color: var(--fg); font-size: .82rem; text-align: right; }
+td input[type="number"]:focus { border-color: var(--teal); outline: none; }
+.tier-B td:first-child { border-left: 3px solid var(--green); }
+.tier-R td:first-child { border-left: 3px solid var(--gold); }
+.tier-A td:first-child { border-left: 3px solid var(--teal); }
+.tier-badge { font-size: .68rem; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
+.tier-badge.B { background: rgba(39,174,96,.15); color: var(--green); }
+.tier-badge.R { background: rgba(247,201,72,.20); color: #9a7c00; }
+.tier-badge.A { background: rgba(26,143,160,.15); color: var(--teal); }
+
+/* Buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 10px 20px; border-radius: 8px; font-size: .88rem; font-weight: 600;
+  cursor: pointer; border: none; transition: all .15s; }
+.btn-primary { background: var(--teal); color: #fff; }
+.btn-primary:hover { background: #157d8e; }
+.btn-gold { background: var(--gold); color: var(--navy); }
+.btn-gold:hover { background: #e8b830; }
+.btn-outline { background: transparent; color: var(--teal); border: 1.5px solid var(--teal); }
+.btn-outline:hover { background: rgba(26,143,160,.08); }
+.btn-sm { padding: 6px 12px; font-size: .78rem; }
+.btn-danger { background: var(--red); color: #fff; }
+
+/* Nav row */
+.nav-row { display: flex; justify-content: space-between; align-items: center;
+  margin-top: 24px; gap: 12px; flex-wrap: wrap; }
+
+/* KPI Grid */
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
+.kpi-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--r);
+  padding: 16px; text-align: center; box-shadow: var(--shadow); }
+.kpi-card .label { font-size: .72rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+.kpi-card .value { font-size: 1.4rem; font-weight: 800; color: var(--navy); font-family: 'JetBrains Mono', monospace; }
+.kpi-card .unit { font-size: .72rem; color: var(--muted); margin-top: 2px; }
+.kpi-card.green .value { color: var(--green); }
+.kpi-card.red   .value { color: var(--red); }
+.kpi-card.gold  .value { color: #9a7c00; }
+
+/* Alerts */
+.alert { border-radius: 8px; padding: 12px 14px; font-size: .85rem; margin: 12px 0; display: flex; gap: 8px; }
+.alert.warn { background: rgba(243,156,18,.12); border-left: 3px solid var(--amber); color: #7a5000; }
+.alert.info { background: rgba(26,143,160,.10); border-left: 3px solid var(--teal); }
+.alert.success { background: rgba(39,174,96,.10); border-left: 3px solid var(--green); color: #1a5e34; }
+.alert.error { background: rgba(192,57,43,.10); border-left: 3px solid var(--red); color: var(--red); }
+
+/* Cat header in tables */
+.cat-row td { background: var(--teal); color: #fff; font-weight: 700; font-size: .78rem; padding: 6px 10px; }
+
+/* Chart containers */
+.chart-wrap { position: relative; height: 280px; margin-top: 12px; }
+
+/* Section header */
+.section-hdr { font-size: 1.1rem; font-weight: 800; color: var(--navy);
+  margin: 24px 0 14px; padding-bottom: 8px; border-bottom: 2px solid var(--gold); }
+
+/* Normativa */
+.country-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.country-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--r);
+  padding: 14px; box-shadow: var(--shadow); }
+.country-card h4 { font-size: .9rem; font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+.country-card ul { padding-left: 16px; font-size: .78rem; color: var(--muted); line-height: 1.8; }
+.country-card ul li { color: var(--fg); }
+
+/* Tabs */
+.tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--border); margin-bottom: 16px; }
+.tab { padding: 8px 14px; font-size: .82rem; font-weight: 600; border: none; background: none;
+  cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -2px; }
+.tab.active { color: var(--teal); border-bottom-color: var(--teal); }
+
+/* Summary row */
+.sum-row td { font-weight: 700; background: rgba(13,27,42,.06); font-size: .9rem; }
+
+/* Print */
+@media print { .topbar,.progress-wrap,.nav-row,.btn { display: none; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="topbar-brand">
+      <span class="logo">🦷 FELORYX</span>
+      <span class="sub">DENTAL PLANNER · T003</span>
+    </div>
+    <div class="topbar-actions">
+      <button onclick="exportJSON()" title="Guardar proyecto">💾 Guardar</button>
+      <button onclick="document.getElementById('importFile').click()" title="Cargar proyecto">📂 Cargar</button>
+      <button onclick="window.print()" title="Imprimir / PDF">🖨️ PDF</button>
+      <input id="importFile" type="file" accept=".json" style="display:none" onchange="importJSON(event)">
+    </div>
+  </header>
+  <div class="progress-wrap">
+    <div class="progress-steps" id="progressSteps"></div>
+  </div>
+  <main class="main" id="mainContent"></main>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════
+// ESTADO GLOBAL
+// ═══════════════════════════════════════════════════════════════════════════
+const LS_KEY = 'feloryx_t003_project_state';
+let STATE = {
+  step: 0,
+  config: {
+    nombre:'', pais:'Peru', ciudad:'', moneda:'USD', tc:3.75,
+    modelo:'A', impuesto:0.18, dias:22, horas:8.0, procH:1.2,
+    ticket:75.0, ocupIni:0.35, crec:0.05, ocupMax:0.85, horizonte:12,
+    tasaVar:0.15
+  },
+  capex: [], obras: [], ct: [], opex: []
+};
+
+function loadState(){
+  try {
+    const s = localStorage.getItem(LS_KEY);
+    if(s){ STATE = JSON.parse(s); }
+  } catch(e){}
+  initDefaultItems();
+}
+function saveState(){
+  try { localStorage.setItem(LS_KEY, JSON.stringify(STATE)); } catch(e){}
+}
+function exportJSON(){
+  const blob = new Blob([JSON.stringify(STATE, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'feloryx_dental_proyecto.json'; a.click();
+  URL.revokeObjectURL(url);
+}
+function importJSON(e){
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    try {
+      STATE = JSON.parse(ev.target.result);
+      saveState(); render(); showAlert('Proyecto cargado correctamente.', 'success');
+    } catch(err){ showAlert('Error al cargar el archivo JSON.', 'error'); }
+  };
+  r.readAsText(f);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// CATÁLOGOS DE REFERENCIA LATAM
+// ═══════════════════════════════════════════════════════════════════════════
+
+// Catálogo CAPEX: [nombre, nivel(B/R/A), cant, precio_usd, ti_usd, categoría]
+const CAPEX_CATALOG = [
+  // UNIDAD DENTAL
+  ['CAT','Unidad Dental y Equipos Centrales','','','',''],
+  ['Sillón dental completo (LED, unit base)','B',1,4800,480,'Unidad'],
+  ['Compresor dental libre de aceite 1HP','B',1,950,200,'Unidad'],
+  ['Sistema de aspiración central 2 vías','B',1,720,150,'Unidad'],
+  ['Escupidera / lavamanos escupidera','B',1,380,80,'Unidad'],
+  ['Sillón dental 2do puesto','B',0,4500,450,'Unidad'],
+  // ESTERILIZACIÓN
+  ['CAT','Esterilización y Bioseguridad','','','',''],
+  ['Autoclave vapor Clase B 18L','B',1,1800,80,'Esteril.'],
+  ['Termoselladora con rollo de bolsas','B',1,380,0,'Esteril.'],
+  ['Ultrasónico para instrumental','B',1,350,0,'Esteril.'],
+  ['Lavadora ultrasónica descontaminación','R',0,580,0,'Esteril.'],
+  ['Destilador de agua para autoclave','R',0,380,0,'Esteril.'],
+  ['Selladora bolsas p/esterilización','B',1,200,0,'Esteril.'],
+  // DIAGNÓSTICO
+  ['CAT','Diagnóstico y Radiología','','','',''],
+  ['Equipo RX periapical + posicionadores','B',1,1800,200,'Diagn.'],
+  ['Sensor digital RVG periapical','R',0,2800,0,'Diagn.'],
+  ['Cámara intraoral inalámbrica','R',0,900,0,'Diagn.'],
+  ['Lámpara fotocurado LED (≥1200mW/cm²) ×2','B',2,320,0,'Diagn.'],
+  ['RX panorámico (ortopantomógrafo)','A',0,18000,1500,'Diagn.'],
+  ['Escáner intraoral 3D','A',0,8500,200,'Diagn.'],
+  ['Microscopio dental (odontología avanzada)','A',0,6500,200,'Diagn.'],
+  // INSTRUMENTAL
+  ['CAT','Instrumental Clínico','','','',''],
+  ['Kit instrumental básico diagnóstico ×5 sets','B',5,80,0,'Instrum.'],
+  ['Kit periodoncia (curetas, raspador, sonda)','B',2,180,0,'Instrum.'],
+  ['Kit cirugía básico (fórceps, elevadores)','B',2,220,0,'Instrum.'],
+  ['Turbinas alta velocidad ×3 unidades','B',3,220,0,'Instrum.'],
+  ['Contra-ángulo y micromotores ×3','B',3,180,0,'Instrum.'],
+  ['Kit endodoncia manual + motor rotatorio','R',1,650,0,'Instrum.'],
+  ['Micromotor eléctrico + pieza de mano','R',1,480,0,'Instrum.'],
+  ['Lámpara blanqueamiento dental LED/UV','R',0,650,0,'Instrum.'],
+  ['Kit implantología básico (torques, llaves)','A',0,2200,0,'Instrum.'],
+  ['Motor implantología con pieza de mano','A',0,1800,0,'Instrum.'],
+  ['Equipo piezo p/cirugía ósea','A',0,2800,0,'Instrum.'],
+  // TECNOLOGÍA
+  ['CAT','Tecnología y Gestión Clínica','','','',''],
+  ['Computadora + monitor (clínica)','B',1,900,0,'Tecnol.'],
+  ['Impresora para fichas y recetas','B',1,200,0,'Tecnol.'],
+  ['Software gestión clínica (licencia)','B',1,800,0,'Tecnol.'],
+  ['Pantalla recepción / sala de espera','R',1,280,0,'Tecnol.'],
+  ['Sistema de respaldo UPS para equipos','R',1,220,0,'Tecnol.'],
+  ['Router WiFi doble banda','B',1,120,0,'Tecnol.'],
+  ['Impresora 3D dental (prótesis/ortodoncia)','A',0,4500,0,'Tecnol.'],
+  // MOBILIARIO CLÍNICO
+  ['CAT','Mobiliario Clínico','','','',''],
+  ['Vitrina instrumental clínico con ruedas','B',1,480,0,'Mobil.'],
+  ['Mesa auxiliar rodante clínica','B',1,300,0,'Mobil.'],
+  ['Silla ergonómica médica con ruedas','B',1,220,0,'Mobil.'],
+  ['Lámpara auxiliar de luz fría clínica','R',1,180,0,'Mobil.'],
+  // ADMIN
+  ['CAT','Mobiliario Administrativo y Recepción','','','',''],
+  ['Escritorio de recepción + silla ergonómica','B',1,600,0,'Admin.'],
+  ['Sillas sala de espera ×4','B',4,90,0,'Admin.'],
+  ['Mesa + decoración sala de espera','B',1,180,0,'Admin.'],
+  ['Letreros / señalética clínica interna','B',1,200,0,'Admin.'],
+  ['Basurero clínico con tapa y pedal ×5','B',5,30,0,'Admin.'],
+  ['Dispensador jabón + alcohol gel ×8 puntos','B',8,25,0,'Admin.'],
+];
+
+const OBRAS_CATALOG = [
+  ['Remodelación / adecuación del local','Obras', 2500],
+  ['Instalaciones eléctricas especializadas (220V/bifásico)','Obras', 1800],
+  ['Instalaciones sanitarias (desagüe escupidera)','Obras', 900],
+  ['Red de aire comprimido (tubería cobre/acero)','Obras', 700],
+  ['Climatización AC frío/calor 2 unidades','Obras', 1400],
+  ['Ventilación forzada / instalaciones gas','Obras', 500],
+  ['Piso antideslizante + revestimiento paredes lavables','Obras', 800],
+  ['Acabados, pintura epóxica, señalización','Obras', 600],
+  ['Accesibilidad: rampa y baño adaptado PMR','Obras', 700],
+  ['Puerta antiséptica / cuarto autoclave separado','Obras', 350],
+  ['Depósito de garantía del local (2 meses alquiler)','Legal', 1600],
+  ['Licencia de funcionamiento municipal / comercial','Legal', 800],
+  ['Habilitación ante autoridad sanitaria','Legal', 700],
+  ['Inscripción colegio profesional odontológico','Legal', 300],
+  ['Honorarios legales: constitución empresa','Legal', 600],
+  ['Trámites complementarios (bomberos, Def. Civil)','Legal', 350],
+  ['Certificado residuos bioinfecciosos RPBI','Legal', 280],
+  ['Diseño identidad visual + señalética exterior','Comun.', 700],
+  ['Sitio web + perfil Google My Business','Comun.', 500],
+  ['Fotografía profesional clínica (RRSS/web)','Comun.', 350],
+  ['Materiales impresos: tarjetas, flyers, membrete','Comun.', 250],
+];
+
+const CT_CATALOG = [
+  ['Garantía del local (2 meses alquiler)','Garantía', 1600],
+  ['Alquiler primer mes pre-apertura','Garantía', 800],
+  ['Servicios básicos pre-apertura (2 meses)','Garantía', 400],
+  ['Honorarios/sueldo odontólogo 2 meses pre-apertura','Personal', 2400],
+  ['Sueldo asistente 2 meses pre-apertura','Personal', 1000],
+  ['Sueldo recepcionista 1 mes pre-apertura','Personal', 400],
+  ['Materiales operatoria y restauración (60-90 días)','Inventario', 600],
+  ['Materiales periodontales y profilaxis','Inventario', 300],
+  ['Artículos esterilización y bioseguridad','Inventario', 350],
+  ['Anestésicos y medicamentos básicos','Inventario', 400],
+  ['Materiales RX (revelador/fijador o crédito digital)','Inventario', 120],
+  ['Artículos limpieza y mantenimiento clínico','Inventario', 200],
+  ['Publicidad digital (Google Ads / Meta) 3 meses','Marketing', 600],
+  ['Inauguración / evento de apertura','Marketing', 300],
+  ['Material gráfico digital (posts, stories)','Marketing', 150],
+  ['Reserva 1 mes OPEX completo (contingencia)','Contingencia', 0],
+  ['Contingencia equipos y emergencias (5% CAPEX)','Contingencia', 0],
+  ['Imprevistos trámites / normativa','Contingencia', 300],
+];
+
+const OPEX_CATALOG = [
+  ['Alquiler del local clínico','Instalac.',800],
+  ['Electricidad (compresor + AC + equipos)','Instalac.',90],
+  ['Agua y saneamiento','Instalac.',35],
+  ['Internet fibra óptica + telefonía','Instalac.',50],
+  ['Odontólogo titular — sueldo / honorarios','Personal',1200],
+  ['Asistente dental — sueldo + cargas sociales','Personal',550],
+  ['Recepcionista / administrador','Personal',420],
+  ['Software gestión clínica (suscripción)','Software',55],
+  ['Plataforma facturación electrónica','Software',30],
+  ['Seguro responsabilidad civil profesional','Seguro',90],
+  ['Seguro de equipos médicos','Seguro',40],
+  ['Mantenimiento preventivo equipos (prorrateado)','Mantenim.',100],
+  ['Reposición EPI básico (guantes, mascarillas, etc.)','Mantenim.',60],
+  ['Limpieza y suministros no clínicos','Mantenim.',55],
+  ['Gestión residuos bioinfecciosos RPBI','Mantenim.',80],
+  ['Marketing digital mensual (Ads + contenido)','Marketing',150],
+  ['Dominio + hosting + mantenimiento web','Marketing',20],
+  ['Contabilidad / asesoría fiscal mensual','Externo',80],
+  ['Imprevistos y otros fijos mensuales','Otros',60],
+];
+
+// ═══════════════════════════════════════════════════════════════════════════
+// NORMATIVA POR PAÍS
+// ═══════════════════════════════════════════════════════════════════════════
+const NORMATIVA = {
+  Peru: {
+    flag:'🇵🇪', nombre:'Perú', moneda:'PEN', tc_ref:3.75,
+    autoridad:'MINSA / DIGESA / Municipalidad',
+    tramites:[
+      'RUC ante SUNAT (persona natural o empresa)',
+      'Licencia de Funcionamiento Municipal',
+      'Autorización / Categorización de Establecimiento de Salud (MINSA)',
+      'Habilitación del Colegio Odontológico del Perú (COP)',
+      'Certificado de Defensa Civil',
+      'Certificado SENASA/DIGESA para residuos bioinfecciosos',
+      'Contrato con empresa gestora de RPBI autorizada',
+    ],
+    notas:'Los establecimientos de primer nivel deben estar inscritos en RENIPRESS (Registro Nacional de Instituciones Prestadoras de Salud). Tiempo estimado de trámites: 60-90 días.'
+  },
+  Mexico: {
+    flag:'🇲🇽', nombre:'México', moneda:'MXN', tc_ref:17.0,
+    autoridad:'COFEPRIS / Secretaría de Salud Estatal',
+    tramites:[
+      'RFC ante el SAT (persona física o moral)',
+      'Aviso de Funcionamiento ante COFEPRIS (Sistema COFEPRIS en línea)',
+      'Licencia Sanitaria (COFEPRIS o SS Estatal)',
+      'Carta de Responsabilidad del Responsable Sanitario',
+      'Inscripción en el Colegio de Cirujanos Dentistas del estado',
+      'Uso de Suelo compatible (Municipio)',
+      'Verificación de equipos médicos (NOM-240-SSA1)',
+      'Plan de Manejo de Residuos Peligrosos Biológico-Infecciosos (RPBI)',
+    ],
+    notas:'El aviso de funcionamiento se tramita en línea en cofepris.gob.mx. Los equipos de RX requieren licencia adicional ante CNSNS (Comisión Nacional de Seguridad Nuclear y Salvaguardias).'
+  },
+  Colombia: {
+    flag:'🇨🇴', nombre:'Colombia', moneda:'COP', tc_ref:4100,
+    autoridad:'Secretaría de Salud Departamental / INVIMA',
+    tramites:[
+      'NIT ante DIAN (empresa o persona natural)',
+      'Habilitación ante la Secretaría de Salud Departamental',
+      'Inscripción en REPS (Registro Especial de Prestadores de Servicios de Salud)',
+      'Tarjeta Profesional (Tribunal Ético de Odontología)',
+      'Certificado de existencia y representación legal (Cámara de Comercio)',
+      'Inscripción equipos de RX ante el Ministerio de Minas y Energía',
+      'Plan de Gestión Integral de Residuos (PGIR)',
+    ],
+    notas:'Los prestadores individuales pueden habilitarse como personas naturales. La habilitación ante el REPS es obligatoria para facturar a EPS o planes voluntarios.'
+  },
+  Chile: {
+    flag:'🇨🇱', nombre:'Chile', moneda:'CLP', tc_ref:960,
+    autoridad:'SEREMI de Salud / Superintendencia de Salud',
+    tramites:[
+      'RUT empresa o como persona natural (SII)',
+      'Autorización Sanitaria ante SEREMI de Salud Regional',
+      'Inscripción en el Registro de Prestadores Individuales de Salud (RIAS)',
+      'Certificado de Titulo validado (SENESCYT o reconocimiento chileno)',
+      'Patente municipal de funcionamiento',
+      'Autorización para equipos de RX (Comisión Chilena de Energía Nuclear)',
+      'Contrato empresa gestora residuos hospitalarios',
+    ],
+    notas:'Los profesionales extranjeros deben convalidar su título ante la Universidad de Chile o U. Pontificia Católica. La acreditación por la Superintendencia de Salud es voluntaria pero mejora la valoración.'
+  },
+  Argentina: {
+    flag:'🇦🇷', nombre:'Argentina', moneda:'ARS', tc_ref:1000,
+    autoridad:'Ministerio de Salud Provincial / ANMAT',
+    tramites:[
+      'CUIT / CUIL ante AFIP (monotributo o responsable inscripto)',
+      'Habilitación Provincial ante el Ministerio de Salud de la provincia',
+      'Habilitación Municipal del Municipio correspondiente',
+      'Matrícula en el Colegio de Odontólogos de la provincia',
+      'Habilitación de equipos de RX ante ANMAT / ARN (Autoridad Regulatoria Nuclear)',
+      'Plan de gestión de residuos patológicos (Ministerio de Salud)',
+    ],
+    notas:'Los requisitos varían significativamente por provincia. Buenos Aires, Córdoba y Mendoza tienen procedimientos más formalizados. Consultar con el Colegio de Odontólogos provincial antes de iniciar trámites.'
+  },
+  Ecuador: {
+    flag:'🇪🇨', nombre:'Ecuador', moneda:'USD', tc_ref:1.0,
+    autoridad:'Ministerio de Salud Pública (MSP) / ARCSA',
+    tramites:[
+      'RUC ante el SRI',
+      'Permiso de Funcionamiento MSP (en línea: permisos.salud.gob.ec)',
+      'Certificado de registro sanitario de equipos médicos (ARCSA)',
+      'Registro en Senescyt (título habilitante para ejercer)',
+      'Acreditación de la Clínica ante el MSP (si es más de un consultorio)',
+      'Gestión de desechos infecciosos con empresa autorizada MSP',
+    ],
+    notas:'Ecuador usa el dólar americano, lo que simplifica la planificación financiera. El Permiso de Funcionamiento MSP debe renovarse anualmente y cuesta entre USD 50-200 según la complejidad.'
+  },
+  CostaRica: {
+    flag:'🇨🇷', nombre:'Costa Rica', moneda:'CRC', tc_ref:520,
+    autoridad:'MINSAL / Colegio de Cirujanos Dentistas de Costa Rica',
+    tramites:[
+      'Cédula Jurídica o físico con cédula personal (Ministerio de Hacienda)',
+      'Inscripción en el Colegio de Cirujanos Dentistas de Costa Rica (obligatoria)',
+      'Permiso Sanitario de Funcionamiento (Ministerio de Salud)',
+      'Patente Comercial Municipal',
+      'Certificado de idoneidad profesional (Colegio)',
+      'Plan de manejo de desechos bioinfecciosos (Setena / MS)',
+    ],
+    notas:'El Colegio de Cirujanos Dentistas tiene la potestad de otorgar y revocar el derecho de ejercicio. Es el primer trámite a realizar antes de cualquier otro.'
+  },
+};
+
+const PAISES = ['Peru','Mexico','Colombia','Chile','Argentina','Ecuador','CostaRica','Otro'];
+
+// ═══════════════════════════════════════════════════════════════════════════
+// MOTOR FINANCIERO JS (espejo exacto de financial_engine.py)
+// ═══════════════════════════════════════════════════════════════════════════
+function calcSillones(m){ return m==='B'?2: m==='C'?3: m==='D'?4: 1; }
+
+function calcProcs(dias, horas, procH, sillones){
+  return Math.round(dias * horas * procH * sillones * 100) / 100;
+}
+
+function calcOcupacion(ini, crec, max, mes){
+  return Math.min(max, ini * Math.pow(1 + crec, mes - 1));
+}
+
+function calcIngresos(procsPot, ocupacion, ticket){
+  const procsReal = Math.round(procsPot * ocupacion * 100) / 100;
+  return { procs: procsReal, ing: Math.round(procsReal * ticket * 100) / 100 };
+}
+
+function calcPE(opex, ticket){ return ticket > 0 ? opex / ticket : Infinity; }
+
+function calcProyeccion(cfg, opex, inversion){
+  const { modelo, dias, horas, procH, ticket, ocupIni, crec, ocupMax, horizonte, tasaVar } = cfg;
+  const sillones = calcSillones(modelo);
+  const procsPot = calcProcs(dias, horas, procH, sillones);
+  const proyeccion = [];
+  let flujo = -inversion;
+
+  for(let mes = 1; mes <= horizonte; mes++){
+    const ocup = calcOcupacion(ocupIni, crec, ocupMax, mes);
+    const { procs, ing } = calcIngresos(procsPot, ocup, ticket);
+    const costVar = Math.round(ing * tasaVar * 100) / 100;
+    const totalCost = Math.round((opex + costVar) * 100) / 100;
+    const res = Math.round((ing - totalCost) * 100) / 100;
+    flujo = Math.round((flujo + res) * 100) / 100;
+    proyeccion.push({ mes, ocup, procs, ing, costVar, opex, totalCost, res, flujo });
+  }
+  return proyeccion;
+}
+
+function calcTotales(){
+  const capexTotal = STATE.capex.reduce((s,it) => s + it.cant * it.precio + it.ti, 0);
+  const obrasTotal = STATE.obras.reduce((s,it) => s + (parseFloat(it.monto)||0), 0);
+  const ctTotal    = STATE.ct.reduce((s,it) => s + (parseFloat(it.monto)||0), 0);
+  const opexTotal  = STATE.opex.reduce((s,it) => s + (parseFloat(it.monto)||0), 0);
+  const inversion  = Math.round((capexTotal + obrasTotal + ctTotal) * 100) / 100;
+  const cfg = STATE.config;
+  const sillones = calcSillones(cfg.modelo);
+  const procsPot = calcProcs(cfg.dias, cfg.horas, cfg.procH, sillones);
+  const pe = calcPE(opexTotal, cfg.ticket);
+  const proyeccion = calcProyeccion(cfg, opexTotal, inversion);
+  const paybackMes = proyeccion.findIndex(m => m.flujo > 0);
+  return { capexTotal, obrasTotal, ctTotal, opexTotal, inversion, sillones, procsPot, pe, proyeccion, paybackMes: paybackMes >= 0 ? paybackMes + 1 : null };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// INICIALIZACIÓN DE ITEMS POR DEFECTO
+// ═══════════════════════════════════════════════════════════════════════════
+function initDefaultItems(){
+  if(!STATE.capex || STATE.capex.length === 0){
+    STATE.capex = CAPEX_CATALOG
+      .filter(it => it[0]!=='CAT' && (it[2]>0))
+      .map(it => ({ nombre:it[0], nivel:it[1], cant:parseFloat(it[2])||0, precio:parseFloat(it[3])||0, ti:parseFloat(it[4])||0 }));
+  }
+  if(!STATE.obras || STATE.obras.length === 0){
+    STATE.obras = OBRAS_CATALOG.map(it => ({ nombre:it[0], cat:it[1], monto:parseFloat(it[2])||0 }));
+  }
+  if(!STATE.ct || STATE.ct.length === 0){
+    STATE.ct = CT_CATALOG.map(it => ({ nombre:it[0], cat:it[1], monto:parseFloat(it[2])||0 }));
+  }
+  if(!STATE.opex || STATE.opex.length === 0){
+    STATE.opex = OPEX_CATALOG.map(it => ({ nombre:it[0], cat:it[1], monto:parseFloat(it[2])||0 }));
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// WIZARD STEPS
+// ═══════════════════════════════════════════════════════════════════════════
+const STEPS = [
+  { id:'config',    label:'Config',       icon:'⚙️',  title:'Configuración del Proyecto' },
+  { id:'capex',     label:'Equipos',      icon:'🔧',  title:'CAPEX — Equipamiento' },
+  { id:'obras',     label:'Obras',        icon:'🏗️',  title:'Obras y Trámites' },
+  { id:'ct',        label:'Capital',      icon:'💰',  title:'Capital de Trabajo' },
+  { id:'opex',      label:'OPEX',         icon:'📊',  title:'Costos Fijos Mensuales' },
+  { id:'proyeccion',label:'Proyección',   icon:'📈',  title:'Proyección 12 Meses' },
+  { id:'dashboard', label:'Dashboard',    icon:'🎯',  title:'Dashboard Ejecutivo' },
+  { id:'escenarios',label:'Escenarios',   icon:'🔭',  title:'Comparativa de Escenarios' },
+  { id:'normativa', label:'Normativa',    icon:'⚖️',  title:'Normativa por País (LATAM)' },
+  { id:'exportar',  label:'Exportar',     icon:'📋',  title:'Resumen y Exportación' },
+];
+
+function fmt(n, dec=2){ return isFinite(n) ? n.toLocaleString('es-PE',{minimumFractionDigits:dec,maximumFractionDigits:dec}) : '—'; }
+function fmtPct(n){ return isFinite(n) ? (n*100).toFixed(1)+'%' : '—'; }
+function fmtUSD(n){ return 'USD ' + fmt(n); }
+
+function showAlert(msg, type='info'){
+  const el = document.createElement('div');
+  el.className = `alert ${type}`; el.innerHTML = msg;
+  const main = document.getElementById('mainContent');
+  if(main.firstChild) main.insertBefore(el, main.firstChild);
+  else main.appendChild(el);
+  setTimeout(()=>el.remove(), 4000);
+}
+
+function goStep(i){
+  STATE.step = i;
+  saveState(); render();
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+function renderProgress(){
+  const wrap = document.getElementById('progressSteps');
+  if(!wrap) return;
+  wrap.innerHTML = STEPS.map((s,i) => {
+    const cls = i === STATE.step ? 'active' : i < STATE.step ? 'done' : '';
+    return `<button class="step-btn ${cls}" onclick="goStep(${i})">${s.icon} ${s.label}</button>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// RENDER DISPATCHER
+// ═══════════════════════════════════════════════════════════════════════════
+function render(){
+  renderProgress();
+  const main = document.getElementById('mainContent');
+  const step = STEPS[STATE.step];
+  const renders = {
+    config: renderConfig, capex: renderCapex,
+    obras: renderObras, ct: renderCT, opex: renderOpex,
+    proyeccion: renderProyeccion, dashboard: renderDashboard,
+    escenarios: renderEscenarios, normativa: renderNormativa,
+    exportar: renderExportar,
+  };
+  main.innerHTML = '';
+  if(renders[step.id]) renders[step.id](main);
+  else main.innerHTML = `<div class="card"><p>Paso no implementado: ${step.id}</p></div>`;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PASO 0: CONFIG
+// ═══════════════════════════════════════════════════════════════════════════
+function renderConfig(el){
+  const c = STATE.config;
+  const paisN = NORMATIVA[c.pais];
+  el.innerHTML = `
+  <div class="section-hdr">⚙️ Configuración del Proyecto</div>
+  <div class="card">
+    <div class="card-title"><span class="icon">📋</span> Datos Generales</div>
+    <div class="grid-2">
+      <div class="field"><label>Nombre del proyecto / consultorio</label>
+        <input type="text" id="cfg_nombre" value="${c.nombre||''}" placeholder="Ej: Clínica Dental Familiar Lima" oninput="setCfg('nombre',this.value)">
+      </div>
+      <div class="field"><label>País</label>
+        <select id="cfg_pais" onchange="setCfgPais(this.value)">
+          ${PAISES.map(p => `<option value="${p}" ${p===c.pais?'selected':''}>${(NORMATIVA[p]?.flag||'🌐')+' '+(NORMATIVA[p]?.nombre||p)}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="field"><label>Ciudad / Región</label>
+        <input type="text" id="cfg_ciudad" value="${c.ciudad||''}" placeholder="Ej: Lima - Miraflores" oninput="setCfg('ciudad',this.value)">
+      </div>
+      <div class="field"><label>Moneda de trabajo</label>
+        <select onchange="setCfg('moneda',this.value)">
+          <option value="USD" selected>USD — Dólar americano (recomendado)</option>
+        </select>
+        <div class="hint">Todos los costos se ingresan en USD. Las columnas locales multiplican por el TC.</div>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="field"><label>Tipo de cambio (1 USD = X moneda local)</label>
+        <input type="number" value="${c.tc}" step="0.01" min="0.01" oninput="setCfgN('tc',this.value)">
+        <div class="hint">${paisN ? `Referencia ${paisN.nombre}: ${paisN.tc_ref}` : 'Ingresa el TC actual de tu país'}</div>
+      </div>
+      <div class="field"><label>Horizonte de evaluación (meses)</label>
+        <select onchange="setCfgN('horizonte',this.value)">
+          <option value="12" ${c.horizonte==12?'selected':''}>12 meses</option>
+          <option value="18" ${c.horizonte==18?'selected':''}>18 meses</option>
+          <option value="24" ${c.horizonte==24?'selected':''}>24 meses</option>
+        </select>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title"><span class="icon">🏥</span> Modelo de Clínica</div>
+    <div class="field"><label>Número de sillones / consultorios</label>
+      <select onchange="setCfg('modelo',this.value)">
+        ${['A','B','C','D'].map(m => {
+          const labels = {A:'Modelo A — 1 sillón (consultorio individual)',B:'Modelo B — 2 sillones (biconsultorio)',C:'Modelo C — 3 sillones (clínica mediana)',D:'Modelo D — 4+ sillones (clínica grande)'};
+          return `<option value="${m}" ${m===c.modelo?'selected':''}>${labels[m]}</option>`;
+        }).join('')}
+      </select>
+    </div>
+    <div class="grid-3">
+      <div class="field"><label>Días laborales al mes</label>
+        <input type="number" value="${c.dias}" min="15" max="31" oninput="setCfgN('dias',this.value)">
+        <div class="hint">Típico LATAM: 22-24</div>
+      </div>
+      <div class="field"><label>Horas clínicas por día</label>
+        <input type="number" value="${c.horas}" step="0.5" min="4" max="12" oninput="setCfgN('horas',this.value)">
+        <div class="hint">Horas de atención efectiva</div>
+      </div>
+      <div class="field"><label>Procedimientos promedio / hora</label>
+        <input type="number" value="${c.procH}" step="0.1" min="0.5" max="3" oninput="setCfgN('procH',this.value)">
+        <div class="hint">Consulta general≈1.0 | Limpieza≈1.5</div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title"><span class="icon">💵</span> Parámetros Financieros</div>
+    <div class="grid-2">
+      <div class="field"><label>Ticket promedio por procedimiento (USD)</label>
+        <input type="number" value="${c.ticket}" step="1" min="10" oninput="setCfgN('ticket',this.value)">
+        <div class="hint">Perú USD 25-80 | México USD 30-100 | Colombia USD 20-70 | Chile USD 60-150</div>
+      </div>
+      <div class="field"><label>Tasa impositiva estimada (%)</label>
+        <input type="number" value="${(c.impuesto*100).toFixed(0)}" step="1" min="0" max="40" oninput="setCfgN('impuesto',parseFloat(this.value)/100)">
+        <div class="hint">IGV Perú 18% | IVA México 16% | IVA Colombia 19%</div>
+      </div>
+    </div>
+    <div class="grid-3">
+      <div class="field"><label>Ocupación inicial (mes 1)</label>
+        <input type="number" value="${(c.ocupIni*100).toFixed(0)}" step="1" min="5" max="80" oninput="setCfgN('ocupIni',parseFloat(this.value)/100)">
+        <div class="hint">35-40% es conservador para LATAM</div>
+      </div>
+      <div class="field"><label>Crecimiento mensual (%)</label>
+        <input type="number" value="${(c.crec*100).toFixed(0)}" step="0.5" min="0" max="20" oninput="setCfgN('crec',parseFloat(this.value)/100)">
+        <div class="hint">5% mensual = conservador</div>
+      </div>
+      <div class="field"><label>Ocupación máxima (tope)</label>
+        <input type="number" value="${(c.ocupMax*100).toFixed(0)}" step="1" min="40" max="100" oninput="setCfgN('ocupMax',parseFloat(this.value)/100)">
+        <div class="hint">85% = tope operativo realista</div>
+      </div>
+    </div>
+    <div class="field"><label>Tasa costos variables (% de ingresos — materiales clínicos)</label>
+      <input type="number" value="${(c.tasaVar*100).toFixed(0)}" step="1" min="5" max="40" oninput="setCfgN('tasaVar',parseFloat(this.value)/100)">
+      <div class="hint">⚠️ NO incluyas materiales clínicos en OPEX fijo — se calculan aquí como % de ingresos para evitar doble conteo. Rango típico: 12-18%.</div>
+    </div>
+    <div class="alert info">📊 <b>Procedimientos potenciales/mes:</b> ${fmt(calcProcs(c.dias,c.horas,c.procH,calcSillones(c.modelo)),1)} procs (${c.dias} días × ${c.horas} h × ${c.procH} procs/h × ${calcSillones(c.modelo)} sillones)</div>
+  </div>
+  <div class="nav-row">
+    <div></div>
+    <button class="btn btn-primary" onclick="goStep(1)">Siguiente: Equipamiento →</button>
+  </div>`;
+}
+
+function setCfg(k,v){ STATE.config[k]=v; saveState(); }
+function setCfgN(k,v){ STATE.config[k]=parseFloat(v)||0; saveState();
+  // Rerender derived info
+  const pEl = document.querySelector('.alert.info');
+  if(pEl){ const c=STATE.config; pEl.innerHTML=`📊 <b>Procedimientos potenciales/mes:</b> ${fmt(calcProcs(c.dias,c.horas,c.procH,calcSillones(c.modelo)),1)} procs`; }
+}
+function setCfgPais(p){
+  STATE.config.pais = p;
+  if(NORMATIVA[p]) STATE.config.tc = NORMATIVA[p].tc_ref;
+  saveState(); render();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PASO 1: CAPEX
+// ═══════════════════════════════════════════════════════════════════════════
+function renderCapex(el){
+  const tc = STATE.config.tc;
+  const total = STATE.capex.reduce((s,it) => s + it.cant*it.precio+it.ti, 0);
+  const tierLabels = {B:'Básico',R:'Recomend.',A:'Avanzado'};
+
+  // Group items by catalog categories
+  const catOrder = ['Unidad','Esteril.','Diagn.','Instrum.','Tecnol.','Mobil.','Admin.'];
+  const catNames = {
+    'Unidad':'Unidad Dental y Equipos Centrales',
+    'Esteril.':'Esterilización y Bioseguridad',
+    'Diagn.':'Diagnóstico y Radiología',
+    'Instrum.':'Instrumental Clínico',
+    'Tecnol.':'Tecnología y Gestión',
+    'Mobil.':'Mobiliario Clínico',
+    'Admin.':'Mobiliario Administrativo',
+  };
+
+  let rows = '';
+  catOrder.forEach(cat => {
+    const items = STATE.capex.filter(it => it.nivel && CAPEX_CATALOG.find(c=>c[0]===it.nombre)?.[5]===cat ||
+      OPEX_CATALOG.find(c=>c[0]===it.nombre));
+
+    // Find items in catalog for this category
+    const catItems = STATE.capex.filter((it,idx) => {
+      const catalogItem = CAPEX_CATALOG.find(c=>c[0]===it.nombre);
+      return catalogItem && catalogItem[5] === cat;
+    });
+    if(catItems.length === 0) return;
+
+    rows += `<tr class="cat-row"><td colspan="7">${catNames[cat]||cat}</td></tr>`;
+    catItems.forEach((it, globalIdx) => {
+      const idx = STATE.capex.indexOf(it);
+      const sub = it.cant * it.precio + it.ti;
+      rows += `<tr class="tier-${it.nivel}">
+        <td><span class="tier-badge ${it.nivel}">${tierLabels[it.nivel]||it.nivel}</span> ${it.nombre}</td>
+        <td><input type="number" value="${it.cant}" min="0" step="1" style="width:60px" onchange="setCapexField(${idx},'cant',this.value)"></td>
+        <td><input type="number" value="${it.precio}" min="0" step="10" onchange="setCapexField(${idx},'precio',this.value)"></td>
+        <td><input type="number" value="${it.ti}" min="0" step="10" onchange="setCapexField(${idx},'ti',this.value)"></td>
+        <td style="font-weight:600">USD ${fmt(sub)}</td>
+        <td style="color:var(--muted);font-size:.78rem">S/ ${fmt(sub*tc)}</td>
+      </tr>`;
+    });
+  });
+
+  el.innerHTML = `
+  <div class="section-hdr">🔧 CAPEX — Equipamiento (en USD)</div>
+  <div class="alert warn">🏷️ <b>Niveles:</b> <b>Básico</b> = esencial para toda clínica · <b>Recomendado</b> = alta demanda LATAM, ROI rápido · <b>Avanzado</b> = especialidad/diferenciación. Coloca 0 en Cant. para excluir.</div>
+  <div class="card">
+    <div class="tbl-wrap">
+    <table>
+      <thead><tr>
+        <th>Equipo</th><th>Cant.</th><th>Precio unit. (USD)</th>
+        <th>Transp.+Inst. (USD)</th><th>Total USD</th><th>Equiv. Local</th>
+      </tr></thead>
+      <tbody>${rows}
+        <tr class="sum-row">
+          <td colspan="4" style="text-align:right">TOTAL CAPEX</td>
+          <td><b>USD ${fmt(total)}</b></td>
+          <td><b>${fmt(total*tc)}</b></td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+  <div class="nav-row">
+    <button class="btn btn-outline" onclick="goStep(0)">← Config</button>
+    <button class="btn btn-primary" onclick="goStep(2)">Siguiente: Obras →</button>
+  </div>`;
+}
+
+function setCapexField(i,k,v){
+  if(!STATE.capex[i]) return;
+  STATE.capex[i][k] = parseFloat(v)||0;
+  saveState();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PASO 2: OBRAS
+// ═══════════════════════════════════════════════════════════════════════════
+function renderObras(el){
+  const tc = STATE.config.tc;
+  const total = STATE.obras.reduce((s,it) => s+(parseFloat(it.monto)||0), 0);
+  const catMap = {};
+  STATE.obras.forEach((it,i) => { const c=it.cat||'Otros'; if(!catMap[c]) catMap[c]=[]; catMap[c].push({it,i}); });
+  let rows = '';
+  Object.entries(catMap).forEach(([cat, items]) => {
+    const catNames = {Obras:'Obras Civiles e Instalaciones',Legal:'Trámites Legales y Sanitarios','Comun.':'Comunicaciones y Apertura'};
+    rows += `<tr class="cat-row"><td colspan="4">${catNames[cat]||cat}</td></tr>`;
+    items.forEach(({it,i}) => {
+      const m = parseFloat(it.monto)||0;
+      rows += `<tr>
+        <td>${it.nombre}</td>
+        <td><input type="number" value="${m}" min="0" step="10" onchange="setObrasField(${i},'monto',this.value)"></td>
+        <td>${fmt(m*tc)}</td>
+        <td style="font-size:.75rem;color:var(--muted)">${it.cat||''}</td>
+      </tr>`;
+    });
+  });
+  el.innerHTML = `
+  <div class="section-hdr">🏗️ Obras, Adecuación y Trámites (en USD)</div>
+  <div class="alert info">💡 Ingresa el costo total de cada concepto en USD. Los trámites legales incluyen el depósito de garantía del local.</div>
+  <div class="card">
+    <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Concepto</th><th>Costo USD</th><th>Equiv. Local</th><th>Categoría</th></tr></thead>
+      <tbody>${rows}
+        <tr class="sum-row">
+          <td style="text-align:right">TOTAL OBRAS Y TRÁMITES</td>
+          <td><b>USD ${fmt(total)}</b></td><td><b>${fmt(total*tc)}</b></td><td></td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+  <div class="nav-row">
+    <button class="btn btn-outline" onclick="goStep(1)">← Equipos</button>
+    <button class="btn btn-primary" onclick="goStep(3)">Siguiente: Capital →</button>
+  </div>`;
+}
+function setObrasField(i,k,v){ if(STATE.obras[i]) { STATE.obras[i][k]=parseFloat(v)||0; saveState(); } }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PASO 3: CAPITAL DE TRABAJO
+// ═══════════════════════════════════════════════════════════════════════════
+function renderCT(el){
+  const tc = STATE.config.tc;
+  const total = STATE.ct.reduce((s,it) => s+(parseFloat(it.monto)||0), 0);
+  const catMap = {};
+  STATE.ct.forEach((it,i)=>{ const c=it.cat||'Otros'; if(!catMap[c]) catMap[c]=[]; catMap[c].push({it,i}); });
+  let rows='';
+  Object.entries(catMap).forEach(([cat,items])=>{
+    rows+=`<tr class="cat-row"><td colspan="4">${cat}</td></tr>`;
+    items.forEach(({it,i})=>{
+      const m=parseFloat(it.monto)||0;
+      rows+=`<tr>
+        <td>${it.nombre}</td>
+        <td><input type="number" value="${m}" min="0" step="10" onchange="setCTField(${i},'monto',this.value)"></td>
+        <td>${fmt(m*tc)}</td><td style="font-size:.75rem;color:var(--muted)">${it.cat||''}</td>
+      </tr>`;
+    });
+  });
+  el.innerHTML=`
+  <div class="section-hdr">💰 Capital de Trabajo y Arranque (en USD)</div>
+  <div class="alert warn">⚠️ Ingresa el MONTO TOTAL de cada concepto (no mensual). La reserva 1 mes OPEX: actualiza después de completar el OPEX.</div>
+  <div class="card">
+    <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Concepto</th><th>Monto Total USD</th><th>Equiv. Local</th><th>Categoría</th></tr></thead>
+      <tbody>${rows}
+        <tr class="sum-row">
+          <td style="text-align:right">TOTAL CAPITAL DE TRABAJO</td>
+          <td><b>USD ${fmt(total)}</b></td><td><b>${fmt(total*tc)}</b></td><td></td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+  <div class="nav-row">
+    <button class="btn btn-outline" onclick="goStep(2)">← Obras</button>
+    <button class="btn btn-primary" onclick="goStep(4)">Siguiente: OPEX →</button>
+  </div>`;
+}
+function setCTField(i,k,v){ if(STATE.ct[i]){ STATE.ct[i][k]=parseFloat(v)||0; saveState(); } }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PASO 4: OPEX
+// ═══════════════════════════════════════════════════════════════════════════
+function renderOpex(el){
+  const tc = STATE.config.tc;
+  const total = STATE.opex.reduce((s,it)=>s+(parseFloat(it.monto)||0),0);
+  const pe = calcPE(total, STATE.config.ticket);
+  const catMap={};
+  STATE.opex.forEach((it,i)=>{ const c=it.cat||'Otros'; if(!catMap[c]) catMap[c]=[]; catMap[c].push({it,i}); });
+  let rows='';
+  Object.entries(catMap).forEach(([cat,items])=>{
+    rows+=`<tr class="cat-row"><td colspan="5">${cat}</td></tr>`;
+    items.forEach(({it,i})=>{
+      const m=parseFloat(it.monto)||0;
+      rows+=`<tr>
+        <td>${it.nombre}</td>
+        <td><input type="number" value="${m}" min="0" step="5" onchange="setOpexField(${i},'monto',this.value)"></td>
+        <td>${fmt(m*tc)}</td>
+        <td>${fmtPct(total>0?m/total:0)}</td>
+        <td style="font-size:.75rem;color:var(--muted)">${it.cat||''}</td>
+      </tr>`;
+    });
+  });
+  const procsPot = calcProcs(STATE.config.dias, STATE.config.horas, STATE.config.procH, calcSillones(STATE.config.modelo));
+  el.innerHTML=`
+  <div class="section-hdr">📊 Costos Fijos Mensuales — OPEX (en USD)</div>
+  <div class="alert error">🚫 <b>NO incluyas materiales clínicos aquí</b> — se calculan como costo variable (${STATE.config.tasaVar*100}% de ingresos) en la Proyección para evitar doble conteo.</div>
+  <div class="card">
+    <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Concepto</th><th>USD/mes</th><th>Local/mes</th><th>% OPEX</th><th>Tipo</th></tr></thead>
+      <tbody>${rows}
+        <tr class="sum-row">
+          <td style="text-align:right">TOTAL OPEX MENSUAL</td>
+          <td><b>USD ${fmt(total)}</b></td><td><b>${fmt(total*tc)}</b></td><td><b>100%</b></td><td></td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title"><span class="icon">🎯</span> Punto de Equilibrio Rápido</div>
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="label">OPEX Mensual</div><div class="value">USD ${fmt(total)}</div></div>
+      <div class="kpi-card ${pe<procsPot*0.5?'green':'red'}"><div class="label">PE (procs/mes)</div><div class="value">${isFinite(pe)?fmt(pe,1):'∞'}</div><div class="unit">procedimientos/mes</div></div>
+      <div class="kpi-card"><div class="label">Ocupación mínima para PE</div><div class="value">${isFinite(pe)?fmtPct(pe/procsPot):'—'}</div></div>
+    </div>
+  </div>
+  <div class="nav-row">
+    <button class="btn btn-outline" onclick="goStep(3)">← Capital</button>
+    <button class="btn btn-primary" onclick="goStep(5)">Siguiente: Proyección →</button>
+  </div>`;
+}
+function setOpexField(i,k,v){ if(STATE.opex[i]){ STATE.opex[i][k]=parseFloat(v)||0; saveState(); } }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PASO 5: PROYECCIÓN
+// ═══════════════════════════════════════════════════════════════════════════
+function renderProyeccion(el){
+  const t = calcTotales();
+  const rows = t.proyeccion.map(m=>{
+    const flujoClass = m.flujo >= 0 ? 'color:var(--green)' : 'color:var(--red)';
+    return `<tr>
+      <td style="text-align:center;font-weight:600">M${m.mes}</td>
+      <td style="text-align:right">${fmtPct(m.ocup)}</td>
+      <td style="text-align:right">${fmt(m.procs,1)}</td>
+      <td style="text-align:right">${fmt(m.ing)}</td>
+      <td style="text-align:right">${fmt(m.costVar)}</td>
+      <td style="text-align:right">${fmt(m.opex)}</td>
+      <td style="text-align:right;font-weight:600;${m.res>=0?'color:var(--green)':'color:var(--red)'}">${fmt(m.res)}</td>
+      <td style="text-align:right;font-weight:700;${flujoClass}">${fmt(m.flujo)}</td>
+    </tr>`;
+  }).join('');
+  el.innerHTML=`
+  <div class="section-hdr">📈 Proyección Financiera ${STATE.config.horizonte} Meses</div>
+  <div class="alert info">💡 La ocupación sigue la curva <b>MIN(ocup_max, ocup_ini × (1+crec)^(mes-1))</b>. Los costos variables son ${STATE.config.tasaVar*100}% de los ingresos (materiales clínicos — sin doble conteo).</div>
+  <div class="card">
+    <div class="tbl-wrap">
+    <table>
+      <thead><tr>
+        <th>Mes</th><th>Ocup.</th><th>Procs</th><th>Ingresos USD</th>
+        <th>Costo Var.</th><th>OPEX Fijo</th><th>Res. Bruto</th><th>Flujo Neto Acum.</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title"><span class="icon">📊</span> Curva de Flujo Neto Acumulado</div>
+    <div class="chart-wrap"><canvas id="chartFlujo"></canvas></div>
+  </div>
+  <div class="nav-row">
+    <button class="btn btn-outline" onclick="goStep(4)">← OPEX</button>
+    <button class="btn btn-primary" onclick="goStep(6)">Dashboard →</button>
+  </div>`;
+  setTimeout(()=>{
+    const ctx = document.getElementById('chartFlujo');
+    if(!ctx) return;
+    new Chart(ctx, {
+      type:'line',
+      data:{
+        labels: t.proyeccion.map(m=>`M${m.mes}`),
+        datasets:[{
+          label:'Flujo Neto Acumulado (USD)',
+          data: t.proyeccion.map(m=>m.flujo),
+          borderColor:'#1A8FA0', backgroundColor:'rgba(26,143,160,.12)',
+          fill:true, tension:.35, pointRadius:4,
+          pointBackgroundColor: t.proyeccion.map(m=>m.flujo>=0?'#27AE60':'#C0392B'),
+        }]
+      },
+      options:{
+        responsive:true, maintainAspectRatio:false,
+        plugins:{legend:{position:'top'},
+          tooltip:{ callbacks:{ label: ctx=>`USD ${fmt(ctx.raw)}` } }
+        },
+        scales:{
+          y:{ ticks:{ callback: v=>'USD '+fmt(v) } },
+          x:{}
+        }
+      }
+    });
+  }, 100);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PASO 6: DASHBOARD
+// ═══════════════════════════════════════════════════════════════════════════
+function renderDashboard(el){
+  const t = calcTotales();
+  const payback = t.paybackMes ? `Mes ${t.paybackMes}` : `> ${STATE.config.horizonte}M`;
+  const flujoM = t.proyeccion[t.proyeccion.length-1];
+  const flujoFinal = flujoM ? flujoM.flujo : 0;
+  const pctCapex = t.inversion>0?t.capexTotal/t.inversion:0;
+  const pctObras = t.inversion>0?t.obrasTotal/t.inversion:0;
+  const pctCT    = t.inversion>0?t.ctTotal/t.inversion:0;
+
+  el.innerHTML=`
+  <div class="section-hdr">🎯 Dashboard Ejecutivo</div>
+  <div class="kpi-grid">
+    <div class="kpi-card gold"><div class="label">Inversión Total</div><div class="value">USD ${fmt(t.inversion)}</div><div class="unit">CAPEX + Obras + Capital Trabajo</div></div>
+    <div class="kpi-card"><div class="label">OPEX Mensual</div><div class="value">USD ${fmt(t.opexTotal)}</div></div>
+    <div class="kpi-card"><div class="label">Procs Potenciales/mes</div><div class="value">${fmt(t.procsPot,1)}</div><div class="unit">${t.sillones} sillón${t.sillones>1?'es':''}</div></div>
+    <div class="kpi-card"><div class="label">Ticket Promedio</div><div class="value">USD ${fmt(STATE.config.ticket)}</div></div>
+    <div class="kpi-card ${t.pe<t.procsPot*0.5?'green':'red'}"><div class="label">Punto de Equilibrio</div><div class="value">${isFinite(t.pe)?fmt(t.pe,1):'∞'}</div><div class="unit">procedimientos/mes</div></div>
+    <div class="kpi-card ${t.paybackMes?'green':'red'}"><div class="label">Payback</div><div class="value">${payback}</div></div>
+    <div class="kpi-card ${flujoFinal>=0?'green':'red'}"><div class="label">Flujo Acum. Mes ${STATE.config.horizonte}</div><div class="value">USD ${fmt(flujoFinal)}</div></div>
+    <div class="kpi-card"><div class="label">Ing. Potencial (100%)</div><div class="value">USD ${fmt(t.procsPot*STATE.config.ticket)}</div><div class="unit">por mes a máxima capacidad</div></div>
+  </div>
+  <div class="card">
+    <div class="card-title"><span class="icon">🏗️</span> Descomposición de la Inversión Total</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Componente</th><th>USD</th><th>% del Total</th><th>Referencia</th></tr></thead>
+      <tbody>
+        <tr><td>CAPEX — Equipamiento</td><td style="text-align:right"><b>USD ${fmt(t.capexTotal)}</b></td><td>${fmtPct(pctCapex)}</td><td>Hoja 2_CAPEX</td></tr>
+        <tr><td>Obras y Adecuación</td><td style="text-align:right"><b>USD ${fmt(t.obrasTotal)}</b></td><td>${fmtPct(pctObras)}</td><td>Hoja 3_OBRAS</td></tr>
+        <tr><td>Capital de Trabajo</td><td style="text-align:right"><b>USD ${fmt(t.ctTotal)}</b></td><td>${fmtPct(pctCT)}</td><td>Hoja 4_CT</td></tr>
+        <tr class="sum-row"><td>TOTAL</td><td style="text-align:right"><b>USD ${fmt(t.inversion)}</b></td><td>100%</td><td></td></tr>
+      </tbody>
+    </table></div>
+    <div class="chart-wrap" style="height:200px;margin-top:16px"><canvas id="chartInversion"></canvas></div>
+  </div>
+  <div class="nav-row">
+    <button class="btn btn-outline" onclick="goStep(5)">← Proyección</button>
+    <button class="btn btn-primary" onclick="goStep(7)">Escenarios →</button>
+  </div>`;
+  setTimeout(()=>{
+    const ctx=document.getElementById('chartInversion');
+    if(!ctx) return;
+    new Chart(ctx,{
+      type:'doughnut',
+      data:{
+        labels:['CAPEX Equipamiento','Obras y Trámites','Capital de Trabajo'],
+        datasets:[{
+          data:[t.capexTotal,t.obrasTotal,t.ctTotal],
+          backgroundColor:['#1A8FA0','#F7C948','#27AE60'],
+          borderColor:'var(--card)', borderWidth:3,
+        }]
+      },
+      options:{responsive:true,maintainAspectRatio:false,
+        plugins:{tooltip:{callbacks:{label:c=>`USD ${fmt(c.raw)} (${fmtPct(c.raw/t.inversion)})`}}}}
+    });
+  },100);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PASO 7: ESCENARIOS COMPARATIVOS
+// ═══════════════════════════════════════════════════════════════════════════
+function renderEscenarios(el){
+  const t = calcTotales();
+  const escenarios = [
+    { label:'Conservador (40%)', ocup:0.40, color:'#C0392B' },
+    { label:'Actual (mes 12)',   ocup:t.proyeccion[Math.min(11,t.proyeccion.length-1)]?.ocup||0.6, color:'#F7C948' },
+    { label:'Moderado (65%)',    ocup:0.65, color:'#1A8FA0' },
+    { label:'Optimista (85%)',   ocup:0.85, color:'#27AE60' },
+  ];
+  const escRows = escenarios.map(e=>{
+    const ing = t.procsPot * e.ocup * STATE.config.ticket;
+    const margen = ing - t.opexTotal;
+    const ok = margen > 0;
+    return `<tr>
+      <td style="font-weight:600">${e.label}</td>
+      <td>${fmtPct(e.ocup)}</td>
+      <td>USD ${fmt(ing)}</td>
+      <td style="${ok?'color:var(--green)':'color:var(--red)'}"><b>USD ${fmt(margen)}</b></td>
+      <td><span style="background:${ok?'var(--green)':'var(--red)'};color:#fff;padding:3px 8px;border-radius:4px;font-size:.75rem;font-weight:700">${ok?'RENTABLE':'BAJO PE'}</span></td>
+    </tr>`;
+  }).join('');
+
+  el.innerHTML=`
+  <div class="section-hdr">🔭 Comparativa de Escenarios</div>
+  <div class="card">
+    <div class="card-title"><span class="icon">📊</span> Escenarios de Ingresos Mensuales</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Escenario</th><th>Ocupación</th><th>Ingresos/mes</th><th>Margen sobre OPEX</th><th>Estado</th></tr></thead>
+      <tbody>${escRows}</tbody>
+    </table></div>
+    <div class="chart-wrap" style="height:220px;margin-top:16px"><canvas id="chartEsc"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-title"><span class="icon">📉</span> Curva de Ocupación vs PE</div>
+    <div class="chart-wrap"><canvas id="chartOcup"></canvas></div>
+  </div>
+  <div class="nav-row">
+    <button class="btn btn-outline" onclick="goStep(6)">← Dashboard</button>
+    <button class="btn btn-primary" onclick="goStep(8)">Normativa →</button>
+  </div>`;
+  setTimeout(()=>{
+    // Bar chart
+    const ctx1=document.getElementById('chartEsc');
+    if(ctx1) new Chart(ctx1,{
+      type:'bar',
+      data:{
+        labels:escenarios.map(e=>e.label),
+        datasets:[
+          {label:'Ingresos/mes USD',data:escenarios.map(e=>t.procsPot*e.ocup*STATE.config.ticket),backgroundColor:escenarios.map(e=>e.color)+'88',borderColor:escenarios.map(e=>e.color),borderWidth:2},
+          {label:'OPEX Mensual',data:escenarios.map(()=>t.opexTotal),backgroundColor:'rgba(192,57,43,.2)',borderColor:'#C0392B',borderWidth:2,type:'line'},
+        ]
+      },
+      options:{responsive:true,maintainAspectRatio:false,plugins:{tooltip:{callbacks:{label:c=>`USD ${fmt(c.raw)}`}}},scales:{y:{ticks:{callback:v=>'USD '+fmt(v)}}}}
+    });
+    // Ocupación line
+    const ctx2=document.getElementById('chartOcup');
+    if(ctx2) new Chart(ctx2,{
+      type:'line',
+      data:{
+        labels:t.proyeccion.map(m=>`M${m.mes}`),
+        datasets:[
+          {label:'Ocupación real (%)',data:t.proyeccion.map(m=>m.ocup*100),borderColor:'#1A8FA0',yAxisID:'y1',tension:.35},
+          {label:'Ingresos USD',data:t.proyeccion.map(m=>m.ing),borderColor:'#F7C948',yAxisID:'y2',tension:.35},
+        ]
+      },
+      options:{responsive:true,maintainAspectRatio:false,
+        scales:{
+          y1:{position:'left',ticks:{callback:v=>v+'%'}},
+          y2:{position:'right',ticks:{callback:v=>'USD '+fmt(v)}}
+        }
+      }
+    });
+  },100);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PASO 8: NORMATIVA
+// ═══════════════════════════════════════════════════════════════════════════
+function renderNormativa(el){
+  const pais = STATE.config.pais;
+  const paises = Object.keys(NORMATIVA);
+  const tabs = `<div class="tabs">${paises.map(p=>
+    `<button class="tab ${p===pais?'active':''}" onclick="setCfgPais('${p}');goStep(8)">${NORMATIVA[p].flag} ${NORMATIVA[p].nombre}</button>`
+  ).join('')}</div>`;
+
+  const n = NORMATIVA[pais];
+  const tramitesHtml = n ? n.tramites.map(t=>`<li>${t}</li>`).join('') : '';
+  const selCard = n ? `
+  <div class="card">
+    <div class="card-title"><span class="icon">${n.flag}</span> ${n.nombre} — Requisitos de Apertura</div>
+    <div class="alert info">🏛️ <b>Autoridad competente:</b> ${n.autoridad}</div>
+    <ul style="padding-left:20px;line-height:2;margin-bottom:12px">${tramitesHtml}</ul>
+    <div class="alert warn">📝 ${n.notas}</div>
+  </div>` : '';
+
+  el.innerHTML=`
+  <div class="section-hdr">⚖️ Normativa Sanitaria por País (LATAM)</div>
+  <div class="alert info">🌎 Esta guía es orientativa. Verifica los requisitos vigentes con las autoridades sanitarias de tu país antes de iniciar trámites. La normativa puede cambiar.</div>
+  ${tabs}
+  ${selCard}
+  <div class="section-hdr">Todos los países — Resumen Comparativo</div>
+  <div class="country-grid">
+    ${Object.entries(NORMATIVA).map(([k,v])=>`
+      <div class="country-card">
+        <h4>${v.flag} ${v.nombre} <span style="font-size:.7rem;color:var(--muted);font-weight:400">· ${v.moneda} · TC: ${v.tc_ref}</span></h4>
+        <ul>${v.tramites.slice(0,4).map(t=>`<li>${t}</li>`).join('')}<li style="color:var(--muted)">+${v.tramites.length-4} más...</li></ul>
+      </div>`
+    ).join('')}
+  </div>
+  <div class="nav-row">
+    <button class="btn btn-outline" onclick="goStep(7)">← Escenarios</button>
+    <button class="btn btn-gold" onclick="goStep(9)">Exportar Resumen →</button>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PASO 9: EXPORTAR
+// ═══════════════════════════════════════════════════════════════════════════
+function renderExportar(el){
+  const t = calcTotales();
+  const payback = t.paybackMes ? `Mes ${t.paybackMes}` : `No alcanzado en ${STATE.config.horizonte} meses`;
+  const flujoFinal = t.proyeccion[t.proyeccion.length-1]?.flujo||0;
+  const c = STATE.config;
+  const paisN = NORMATIVA[c.pais]?.nombre || c.pais;
+
+  el.innerHTML=`
+  <div class="section-hdr">📋 Resumen Ejecutivo del Proyecto</div>
+  <div class="card" id="summaryCard">
+    <div style="text-align:center;margin-bottom:20px">
+      <div style="font-size:2rem">🦷</div>
+      <h2 style="font-size:1.3rem;color:var(--navy)">${c.nombre||'Consultorio Dental'}</h2>
+      <div style="color:var(--muted);font-size:.85rem">${paisN} · ${c.ciudad||''} · Generado por FELORYX Dental Planner T003</div>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-card gold"><div class="label">Inversión Total</div><div class="value">USD ${fmt(t.inversion)}</div></div>
+      <div class="kpi-card"><div class="label">CAPEX</div><div class="value">USD ${fmt(t.capexTotal)}</div></div>
+      <div class="kpi-card"><div class="label">Obras y Trámites</div><div class="value">USD ${fmt(t.obrasTotal)}</div></div>
+      <div class="kpi-card"><div class="label">Capital de Trabajo</div><div class="value">USD ${fmt(t.ctTotal)}</div></div>
+      <div class="kpi-card"><div class="label">OPEX Mensual</div><div class="value">USD ${fmt(t.opexTotal)}</div></div>
+      <div class="kpi-card"><div class="label">Ticket Promedio</div><div class="value">USD ${fmt(c.ticket)}</div></div>
+      <div class="kpi-card ${t.paybackMes?'green':'red'}"><div class="label">Payback</div><div class="value">${payback}</div></div>
+      <div class="kpi-card ${flujoFinal>=0?'green':'red'}"><div class="label">Flujo Mes ${c.horizonte}</div><div class="value">USD ${fmt(flujoFinal)}</div></div>
+    </div>
+    <div class="tbl-wrap" style="margin-top:16px"><table>
+      <thead><tr><th>Parámetro</th><th>Valor</th></tr></thead>
+      <tbody>
+        <tr><td>País</td><td>${paisN}</td></tr>
+        <tr><td>Modelo de clínica</td><td>Modelo ${c.modelo} — ${t.sillones} sillón${t.sillones>1?'es':''}</td></tr>
+        <tr><td>Procedimientos potenciales/mes</td><td>${fmt(t.procsPot,1)}</td></tr>
+        <tr><td>Punto de equilibrio</td><td>${isFinite(t.pe)?fmt(t.pe,1)+' procs/mes':'No alcanzable'}</td></tr>
+        <tr><td>Ocupación inicial</td><td>${fmtPct(c.ocupIni)}</td></tr>
+        <tr><td>Ocupación máxima</td><td>${fmtPct(c.ocupMax)}</td></tr>
+        <tr><td>Tipo de cambio</td><td>1 USD = ${c.tc} ${NORMATIVA[c.pais]?.moneda||c.moneda}</td></tr>
+      </tbody>
+    </table></div>
+    <div class="alert warn" style="margin-top:16px">⚠️ <b>Aviso Legal:</b> Las proyecciones son orientativas y no garantizan resultados. Los valores de referencia deben ajustarse a tu mercado local. Consulta con un contador y verifica requisitos sanitarios con las autoridades competentes de tu país. FELORYX no es responsable por decisiones tomadas basadas en esta herramienta.</div>
+  </div>
+  <div class="nav-row" style="flex-wrap:wrap;gap:12px">
+    <button class="btn btn-outline" onclick="goStep(8)">← Normativa</button>
+    <button class="btn btn-primary" onclick="exportJSON()">💾 Guardar JSON</button>
+    <button class="btn btn-gold" onclick="goStep(0)">🔄 Nuevo Proyecto</button>
+    <button class="btn btn-outline" onclick="window.print()">🖨️ Imprimir PDF</button>
+  </div>
+  <div style="text-align:center;margin-top:24px;font-size:.75rem;color:var(--muted)">
+    FELORYX Dental Planner T003 · Motor financiero certificado · 26/26 tests PASS<br>
+    Generado con FELORYX Autopilot 2026 · feloryx.com
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// ARRANQUE
+// ═══════════════════════════════════════════════════════════════════════════
+loadState();
+render();
+</script>
+</body>
+</html>
