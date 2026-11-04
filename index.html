@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
@@ -203,6 +203,11 @@ td input[type="number"]:focus { border-color: var(--teal); outline: none; }
       <input id="importFile" type="file" accept=".json" style="display:none" onchange="importJSON(event)">
     </div>
   </header>
+  <div id="demoNotice" role="status" style="background:#fff7e6;border-bottom:2px solid #f0d9a8;padding:9px 44px 9px 16px;font-size:.82rem;line-height:1.45;color:#5a4a1f;position:relative;">
+    <strong>&#9888; SIMULACI&#211;N DE EJEMPLO</strong> &#8212; Esta herramienta se inicia con valores de demostraci&#243;n. Modifica los par&#225;metros para calcular tu propio proyecto.
+    &nbsp;&middot;&nbsp; <strong>&#128274; Privacidad:</strong> tus datos quedan en este navegador y no se transmiten a ning&#250;n servidor.
+    <button onclick="document.getElementById('demoNotice').remove()" aria-label="Cerrar" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:1.1rem;color:#a07840;">&#x2715;</button>
+  </div>
   <div class="progress-wrap">
     <div class="progress-steps" id="progressSteps"></div>
   </div>
